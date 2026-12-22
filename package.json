@@ -8,6 +8,7 @@
     "watch": "ng build --watch --configuration development",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
+    "test:e2e": "vitest run --config vitest.e2e.config.ts",
     "deploy": "npm run lint && vitest run && ng deploy --dir=dist/refuse",
     "lint": "eslint src/**/*.ts"
   },
