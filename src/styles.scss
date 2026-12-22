@@ -26,6 +26,33 @@ html {
   --md-corner-xl: 24px;
   --md-corner-2xl: 28px;
   --md-corner-full: 9999px;
+
+  /* Drag-and-Drop Motion Physics (cubic-bezier fallback, damped spring linear() where supported) */
+  --duration-dnd-lift: 200ms;
+  --duration-dnd-reorder: 280ms;
+  --duration-dnd-settle: 320ms;
+  --ease-spring-lift: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-spring-reorder: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-spring-settle: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@supports (animation-timing-function: linear(0, 1)) {
+  :root {
+    /* Lightly damped spring (zeta=0.80) for responsive pickup lift */
+    --ease-spring-lift: linear(
+      0, 0.0581, 0.1892, 0.3466, 0.5016, 0.6389, 0.7522, 0.8403, 0.9053, 0.9509, 0.981, 0.9995, 1.0096, 1.0142, 1
+    );
+    /* Critically damped spring (zeta=0.92) for silky sibling reflow */
+    --ease-spring-reorder: linear(
+      0, 0.0495, 0.1605, 0.2938, 0.427, 0.5481, 0.6522, 0.7379, 0.8064, 0.8596, 0.9002, 0.9304, 0.9525, 0.9683,
+      0.9795, 0.9872, 1
+    );
+    /* Weighted damped spring (zeta=0.82, ~1.1% micro-settle) for drop landing */
+    --ease-spring-settle: linear(
+      0, 0.0529, 0.1735, 0.32, 0.4669, 0.5997, 0.712, 0.8021, 0.8712, 0.9219, 0.9576, 0.9815, 0.9966, 1.0052, 1.0096,
+      1.011, 1.0108, 1.0096, 1
+    );
+  }
 }
 
 @property --arc-start {
@@ -229,9 +256,13 @@ textarea {
   -webkit-backdrop-filter: blur(5px) !important;
 }
 
-/* Disable CDK drag drop animation to prevent glitchy reordering on drop */
+/* Smooth spring settle when releasing a dragged element into its slot */
 .cdk-drag-animating {
-  transition: none !important;
+  transition: none;
+
+  @media (prefers-reduced-motion: no-preference) {
+    transition: transform var(--duration-dnd-settle) var(--ease-spring-settle);
+  }
 }
 
 /* Scrollbar */

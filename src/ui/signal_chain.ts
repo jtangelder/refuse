@@ -106,7 +106,9 @@ export class SignalChainComponent {
     const totalSlots = preTotal + 1 + postTotal;
     const totalGaps = Math.max(0, totalSlots - 1);
     const baseSpacingW = totalGaps * 28;
-    const totalBaseW = baseOccupiedW + baseEmptyW + baseSpacingW;
+    // Always reserve one empty-zone slot width so chainScale stays 100% invariant when dragging between Pre and Post
+    const emptyZoneReserveW = 136 + 28;
+    const totalBaseW = baseOccupiedW + baseEmptyW + baseSpacingW + emptyZoneReserveW;
 
     const availW = Math.max(320, w - 48);
     const availH = Math.max(210, h - 50); // subtract bottom dock height + padding
@@ -115,8 +117,8 @@ export class SignalChainComponent {
     const scaleH = availH / 228; // 170px frame + 48px info + 10px margin
 
     const fitScale = Math.min(scaleW, scaleH);
-    // Keep pedals & amp prominently sized on desktop viewports
-    const minScale = w >= 720 ? Math.min(scaleH, 1.15) : 0.95;
+    // Keep pedals & amp prominently sized while fitting the full chain (including an empty drop zone) inside desktop viewports
+    const minScale = w >= 720 ? Math.min(scaleH, 0.72) : 0.72;
     const clamped = Math.min(1.6, Math.max(minScale, fitScale));
     return Math.round(clamped * 100) / 100;
   });
@@ -129,6 +131,7 @@ export class SignalChainComponent {
   // Interactive Tap Tempo BPM
   bpm = signal<number>(120);
   private lastTapTime = 0;
+  private flipSnapshot = new Map<HTMLElement, number>();
 
   constructor() {
     afterNextRender(() => {
@@ -313,6 +316,62 @@ export class SignalChainComponent {
     // Hardware limitation: Stompbox can ONLY be in Pre-Amp!
     return drag.data.type !== DspType.STOMP;
   };
+
+  /** Snapshot track elements right before CDK moves the placeholder across Pre/Post zones. */
+  onDragExited(): void {
+    this.flipSnapshot.clear();
+    if (this.prefersReducedMotion()) return;
+    const canvas = this.toneCanvasRef()?.nativeElement;
+    if (!canvas) return;
+
+    const elements = canvas.querySelectorAll<HTMLElement>(
+      '.amp-node, .wire-empty-node, .pedal-node:not(.cdk-drag-dragging):not(.cdk-drag-placeholder)',
+    );
+    elements.forEach(el => {
+      for (const anim of el.getAnimations()) {
+        if (anim.id === 'chain-flip') anim.cancel();
+      }
+      this.flipSnapshot.set(el, el.getBoundingClientRect().left);
+    });
+  }
+
+  /** Smoothly FLIP-glide the amplifier, empty cards, and siblings after a cross-zone enter without fighting CDK transforms. */
+  onDragEntered(): void {
+    if (this.flipSnapshot.size === 0 || this.prefersReducedMotion()) {
+      this.flipSnapshot.clear();
+      return;
+    }
+
+    const easing = this.getReorderEasing();
+    this.flipSnapshot.forEach((prevLeft, el) => {
+      if (!el.isConnected) return;
+      const dx = prevLeft - el.getBoundingClientRect().left;
+      if (Math.abs(dx) < 1) return;
+      if (typeof el.animate !== 'function') return;
+
+      const anim = el.animate([{ transform: `translateX(${dx}px)` }, { transform: 'translateX(0)' }], {
+        duration: 280,
+        easing,
+        composite: 'add',
+      });
+      anim.id = 'chain-flip';
+    });
+    this.flipSnapshot.clear();
+  }
+
+  onDragEnded(): void {
+    this.flipSnapshot.clear();
+  }
+
+  private prefersReducedMotion(): boolean {
+    return typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true;
+  }
+
+  private getReorderEasing(): string {
+    if (typeof document === 'undefined') return 'cubic-bezier(0.22, 1, 0.36, 1)';
+    const token = getComputedStyle(document.documentElement).getPropertyValue('--ease-spring-reorder').trim();
+    return token || 'cubic-bezier(0.22, 1, 0.36, 1)';
+  }
 
   onDropPre(event: CdkDragDrop<ChainEffectItem[]>) {
     if (event.previousContainer === event.container) {

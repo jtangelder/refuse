@@ -49,14 +49,15 @@
   --slot-gap: calc(28px * var(--chain-scale, 1.3));
   position: relative;
   flex: 1 1 auto;
-  display: inline-flex;
+  display: flex;
   align-items: center;
-  justify-content: center;
-  gap: var(--slot-gap);
+  justify-content: flex-start;
+  gap: 0;
+  width: max-content;
   min-width: 100%;
   box-sizing: border-box;
   padding: 16px 24px;
-  min-height: calc(228px * var(--chain-scale, 1.3));
+  min-height: calc(170px * var(--chain-scale, 1.3) + 58px);
 }
 
 /* The continuous line across the entire track */
@@ -70,6 +71,7 @@
   border-radius: 999px;
   transform: translateY(-50%);
   z-index: 1;
+  pointer-events: none;
 }
 
 .cable-start-arrow {
@@ -95,15 +97,86 @@
   background: var(--mat-sys-outline);
 }
 
-/* Drop Lists (Pre and Post) */
+/* Drop Lists (Pre and Post) — span the entire side of the amp so empty zones are always droppable */
 .zone-drop-list {
   display: flex;
+  flex: 1 0 auto;
   align-items: center;
   gap: var(--slot-gap);
   position: relative;
   z-index: 2;
   margin: 0;
-  min-height: calc(228px * var(--chain-scale, 1.3));
+  min-width: calc(136px * var(--chain-scale, 1.3));
+  min-height: calc(170px * var(--chain-scale, 1.3) + 58px);
+  border-radius: var(--md-corner-lg);
+}
+
+.pre-drop-list {
+  justify-content: flex-end;
+  padding-inline-end: var(--slot-gap);
+}
+
+.post-drop-list {
+  justify-content: flex-start;
+  padding-inline-start: var(--slot-gap);
+}
+
+/* Soft empty-zone invitation when dragging an eligible pedal toward a side with no active pedals */
+.zone-drop-list.is-empty.cdk-drop-list-receiving:not(.cdk-drop-list-dragging) {
+  .wire-empty-node {
+    opacity: 0.55;
+  }
+}
+
+.zone-drop-list.has-no-slots::before {
+  content: attr(data-drop-hint);
+  position: absolute;
+  top: calc(50% - 29px);
+  width: calc(136px * var(--chain-scale, 1.3));
+  height: calc(170px * var(--chain-scale, 1.3));
+  border-radius: var(--md-corner-lg);
+  border: 1.5px dashed color-mix(in srgb, var(--mat-sys-primary) 55%, transparent);
+  background: color-mix(in srgb, var(--mat-sys-primary) 7%, var(--mat-sys-surface-container-high));
+  color: var(--mat-sys-primary);
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 12px;
+  box-sizing: border-box;
+  pointer-events: none;
+  opacity: 0;
+  transform: translateY(-50%) scale(0.95);
+  transition:
+    opacity 180ms cubic-bezier(0.2, 0, 0, 1),
+    transform 220ms var(--ease-spring-lift);
+
+  @media (prefers-reduced-motion: reduce) {
+    transform: translateY(-50%);
+    transition: opacity 150ms ease;
+  }
+}
+
+.pre-drop-list.has-no-slots::before {
+  content: 'Drop Pre-Amp';
+  right: var(--slot-gap);
+}
+
+.post-drop-list.has-no-slots::before {
+  content: 'Drop Post-Amp';
+  left: var(--slot-gap);
+}
+
+.zone-drop-list.has-no-slots.cdk-drop-list-receiving:not(.cdk-drop-list-dragging)::before {
+  opacity: 1;
+  transform: translateY(-50%) scale(1);
+
+  @media (prefers-reduced-motion: reduce) {
+    transform: translateY(-50%);
+  }
 }
 
 /* PEDAL NODE */
@@ -224,7 +297,9 @@
 }
 
 .zone-drop-list.cdk-drop-list-dragging .pedal-node:not(.cdk-drag-placeholder) {
-  transition: transform 200ms cubic-bezier(0.2, 0, 0, 1) !important;
+  @media (prefers-reduced-motion: no-preference) {
+    transition: transform var(--duration-dnd-reorder) var(--ease-spring-reorder) !important;
+  }
 }
 
 /* Pedal Sprite Viewport */
@@ -295,50 +370,168 @@
 }
 
 /* Drag Preview & Placeholder */
+@keyframes pedal-drag-lift {
+  from {
+    transform: translateY(-4px) scale(1);
+  }
+  to {
+    transform: translateY(-8px) scale(1.045);
+  }
+}
+
+@keyframes pedal-drag-settle {
+  from {
+    transform: translateY(-8px) scale(1.045);
+  }
+  to {
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes placeholder-card-enter {
+  from {
+    opacity: 0;
+    transform: scale(0.94);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
 .cdk-drag-preview {
   box-sizing: border-box;
   border-radius: var(--md-corner-md);
-  box-shadow:
-    0 20px 30px rgba(0, 0, 0, 0.8),
-    0 0 16px rgba(140, 207, 249, 0.5);
   z-index: 9999 !important;
   cursor: grabbing !important;
   pointer-events: none;
-}
-
-.cdk-drag-animating {
-  transition: none !important;
 }
 
 .pedal-drag-preview {
   display: flex;
   flex-direction: column;
   align-items: center;
+  width: calc(136px * var(--chain-scale, 1.3));
+  background: transparent;
+  box-shadow: none;
 
-  .preview-title {
-    font-size: 0.75rem;
-    font-weight: 600;
-    color: var(--mat-sys-on-surface);
-    background: var(--mat-sys-surface-container-high);
-    padding: 3px 10px;
-    border-radius: var(--md-corner-sm);
-    margin-top: 4px;
+  &.wide-device {
+    width: calc(176px * var(--chain-scale, 1.3));
+
+    .pedal-sprite-frame {
+      width: calc(176px * var(--chain-scale, 1.3));
+    }
+
+    .device-icon {
+      transform: translate(-50%, -50%) scale(calc(0.34 * var(--chain-scale, 1.3)));
+    }
+  }
+
+  &.rack-device {
+    width: calc(210px * var(--chain-scale, 1.3));
+
+    .pedal-sprite-frame {
+      width: calc(210px * var(--chain-scale, 1.3));
+
+      &::before {
+        content: '';
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        width: calc(206px * var(--chain-scale, 1.3));
+        height: calc(88px * var(--chain-scale, 1.3));
+        background: var(--mat-sys-surface-container);
+        border: 1px solid rgba(255, 255, 255, 0.08);
+        border-radius: var(--md-corner-xs);
+        box-shadow:
+          inset 0 1px 0 rgba(255, 255, 255, 0.06),
+          0 6px 14px rgba(0, 0, 0, 0.6);
+        pointer-events: none;
+        z-index: 0;
+      }
+    }
+
+    .device-icon {
+      transform: translate(-50%, -50%) scale(calc(0.40 * var(--chain-scale, 1.3)));
+      z-index: 1;
+    }
+  }
+
+  &.bypassed {
+    .pedal-sprite-frame {
+      opacity: 0.45;
+      filter: grayscale(0.7) drop-shadow(0 18px 26px rgba(0, 0, 0, 0.72));
+    }
+
+    .pedal-title {
+      color: var(--mat-sys-on-surface-variant);
+    }
+  }
+
+  .pedal-sprite-frame {
+    filter: drop-shadow(0 22px 30px rgba(0, 0, 0, 0.85)) drop-shadow(0 0 14px color-mix(in srgb, var(--mat-sys-primary) 28%, transparent));
+    transition: filter var(--duration-dnd-settle) cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  &.cdk-drag-animating {
+    .pedal-sprite-frame {
+      filter: drop-shadow(0 12px 18px rgba(0, 0, 0, 0.8));
+    }
+
+    .pedal-drag-preview-inner {
+      @media (prefers-reduced-motion: no-preference) {
+        animation: pedal-drag-settle var(--duration-dnd-settle) var(--ease-spring-settle) forwards;
+      }
+    }
+  }
+}
+
+.pedal-drag-preview-inner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  will-change: transform;
+
+  @media (prefers-reduced-motion: no-preference) {
+    animation: pedal-drag-lift var(--duration-dnd-lift) var(--ease-spring-lift) forwards;
   }
 }
 
 .pedal-drag-placeholder {
   box-sizing: border-box;
-  width: calc(120px * var(--chain-scale, 1.3));
-  height: calc(175px * var(--chain-scale, 1.3));
-  border: none;
+  width: calc(136px * var(--chain-scale, 1.3));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  flex-shrink: 0;
+
+  &.wide-device {
+    width: calc(176px * var(--chain-scale, 1.3));
+  }
+
+  &.rack-device {
+    width: calc(210px * var(--chain-scale, 1.3));
+  }
+}
+
+.placeholder-slot-card {
+  box-sizing: border-box;
+  width: 100%;
+  height: calc(170px * var(--chain-scale, 1.3));
+  border: 1.5px dashed color-mix(in srgb, var(--mat-sys-primary) 55%, transparent);
   border-radius: var(--md-corner-lg);
-  background: var(--mat-sys-surface-container-high);
+  background: color-mix(in srgb, var(--mat-sys-primary) 9%, var(--mat-sys-surface-container-high));
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 8px;
-  flex-shrink: 0;
+
+  @media (prefers-reduced-motion: no-preference) {
+    animation: placeholder-card-enter 180ms var(--ease-spring-lift) both;
+  }
 }
 
 .placeholder-wire-circle {
@@ -366,6 +559,7 @@
 
 /* EMPTY WIRE NODE (Borderless M3 Tonal Surface Card) */
 .wire-empty-node {
+  order: 10;
   width: calc(68px * var(--empty-scale, 1.05));
   display: flex;
   flex-direction: column;
@@ -378,6 +572,7 @@
   background: transparent;
   border: none;
   flex-shrink: 0;
+  transition: opacity 180ms cubic-bezier(0.2, 0, 0, 1);
 
   &:hover {
     .empty-slot-card {
@@ -704,7 +899,23 @@
   display: flex;
   flex-direction: column;
   gap: 6px;
-  min-height: 44px;
+  min-height: 52px;
+  border-radius: var(--md-corner-md);
+  transition:
+    background-color 180ms cubic-bezier(0.2, 0, 0, 1),
+    outline-color 180ms cubic-bezier(0.2, 0, 0, 1);
+
+  &.is-empty.cdk-drop-list-receiving:not(.cdk-drop-list-dragging) {
+    background: color-mix(in srgb, var(--mat-sys-primary) 9%, transparent);
+    outline: 1.5px dashed color-mix(in srgb, var(--mat-sys-primary) 55%, transparent);
+    outline-offset: -2px;
+  }
+}
+
+.mobile-drop-list.cdk-drop-list-dragging .mobile-chain-row:not(.cdk-drag-placeholder) {
+  @media (prefers-reduced-motion: no-preference) {
+    transition: transform var(--duration-dnd-reorder) var(--ease-spring-reorder);
+  }
 }
 
 .mobile-chain-row {
@@ -717,6 +928,11 @@
   background: var(--mat-sys-surface-container);
   touch-action: pan-y;
   transition: background-color 0.15s cubic-bezier(0.2, 0, 0, 1);
+
+  &.cdk-drag-preview {
+    background: var(--mat-sys-surface-container-high);
+    box-shadow: 0 14px 28px rgba(0, 0, 0, 0.55);
+  }
 
   &.selected {
     background: var(--mat-sys-surface-container-high);

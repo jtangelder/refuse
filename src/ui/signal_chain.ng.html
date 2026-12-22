@@ -20,6 +20,8 @@
       cdkDropList
       id="pre-drop-list"
       cdkDropListOrientation="horizontal"
+      [class.is-empty]="preEffects().length === 0"
+      [class.has-no-slots]="preEffects().length === 0 && preEmptySlots().length === 0"
       [cdkDropListData]="preEffects()"
       (cdkDropListDropped)="onDropPre($event)"
     >
@@ -29,6 +31,9 @@
         class="pedal-node"
         cdkDrag
         [cdkDragData]="item"
+        (cdkDragExited)="onDragExited()"
+        (cdkDragEntered)="onDragEntered()"
+        (cdkDragEnded)="onDragEnded()"
         [class.selected]="activeSlot() === item.slot"
         [class.bypassed]="!item.enabled"
         [class.wide-device]="isWideEffect(item.modelId)"
@@ -44,21 +49,42 @@
         (keyup.space)="onSelectSlot(item.slot)"
         (keydown.b)="onToggleBypass($event, item)"
       >
-        <!-- Drag Placeholder on Wire -->
-        <div class="pedal-drag-placeholder" *cdkDragPlaceholder>
-          <div class="placeholder-wire-circle">
-            <mat-icon aria-hidden="true">add</mat-icon>
+        <!-- Drag Placeholder on Wire (Exact geometry match to prevent layout jump) -->
+        <div
+          class="pedal-drag-placeholder"
+          *cdkDragPlaceholder
+          [class.wide-device]="isWideEffect(item.modelId)"
+          [class.rack-device]="isRackUnit(item.modelId)"
+        >
+          <div class="placeholder-slot-card">
+            <div class="placeholder-wire-circle">
+              <mat-icon aria-hidden="true">add</mat-icon>
+            </div>
+            <span class="placeholder-label">{{ item.typeTitle }}</span>
           </div>
-          <span class="placeholder-label">{{ item.typeTitle }}</span>
+          <span class="empty-info-spacer" aria-hidden="true"></span>
         </div>
 
-        <!-- Drag Preview (Floating pedal with aura) -->
-        <div class="pedal-drag-preview" *cdkDragPreview [style.--chain-scale]="chainScale()">
-          <div class="pedal-sprite-frame">
-            <div class="fx-icon {{ getEffectClass(item.model, item.modelId) }}"></div>
+        <!-- Drag Preview (Anchored to grab point via matchSize, with fluid lift/settle inner wrapper) -->
+        <ng-template cdkDragPreview matchSize>
+          <div
+            class="pedal-drag-preview"
+            [class.wide-device]="isWideEffect(item.modelId)"
+            [class.rack-device]="isRackUnit(item.modelId)"
+            [class.bypassed]="!item.enabled"
+            [style.--chain-scale]="chainScale()"
+          >
+            <div class="pedal-drag-preview-inner">
+              <div class="pedal-sprite-frame" aria-hidden="true">
+                <div class="fx-icon {{ getEffectClass(item.model, item.modelId) }}"></div>
+              </div>
+              <div class="pedal-info-bar">
+                <span class="pedal-title">{{ item.model }}</span>
+                <span class="pedal-tag">{{ !item.enabled ? 'Bypassed' : item.typeTitle }}</span>
+              </div>
+            </div>
           </div>
-          <span class="preview-title">{{ item.model }}</span>
-        </div>
+        </ng-template>
 
         <!-- Pedal Sprite Frame (Centered on Audio Wire) -->
         <div class="pedal-sprite-frame" aria-hidden="true">
@@ -119,6 +145,8 @@
       cdkDropList
       id="post-drop-list"
       cdkDropListOrientation="horizontal"
+      [class.is-empty]="postEffects().length === 0"
+      [class.has-no-slots]="postEffects().length === 0 && postEmptySlots().length === 0"
       [cdkDropListData]="postEffects()"
       [cdkDropListEnterPredicate]="canDropInPost"
       (cdkDropListDropped)="onDropPost($event)"
@@ -129,6 +157,9 @@
         class="pedal-node post-node"
         cdkDrag
         [cdkDragData]="item"
+        (cdkDragExited)="onDragExited()"
+        (cdkDragEntered)="onDragEntered()"
+        (cdkDragEnded)="onDragEnded()"
         [class.selected]="activeSlot() === item.slot"
         [class.bypassed]="!item.enabled"
         [class.wide-device]="isWideEffect(item.modelId)"
@@ -144,21 +175,42 @@
         (keyup.space)="onSelectSlot(item.slot)"
         (keydown.b)="onToggleBypass($event, item)"
       >
-        <!-- Drag Placeholder on Wire -->
-        <div class="pedal-drag-placeholder" *cdkDragPlaceholder>
-          <div class="placeholder-wire-circle">
-            <mat-icon aria-hidden="true">add</mat-icon>
+        <!-- Drag Placeholder on Wire (Exact geometry match to prevent layout jump) -->
+        <div
+          class="pedal-drag-placeholder"
+          *cdkDragPlaceholder
+          [class.wide-device]="isWideEffect(item.modelId)"
+          [class.rack-device]="isRackUnit(item.modelId)"
+        >
+          <div class="placeholder-slot-card">
+            <div class="placeholder-wire-circle">
+              <mat-icon aria-hidden="true">add</mat-icon>
+            </div>
+            <span class="placeholder-label">{{ item.typeTitle }}</span>
           </div>
-          <span class="placeholder-label">{{ item.typeTitle }}</span>
+          <span class="empty-info-spacer" aria-hidden="true"></span>
         </div>
 
-        <!-- Drag Preview -->
-        <div class="pedal-drag-preview" *cdkDragPreview [style.--chain-scale]="chainScale()">
-          <div class="pedal-sprite-frame">
-            <div class="fx-icon {{ getEffectClass(item.model, item.modelId) }}"></div>
+        <!-- Drag Preview (Anchored to grab point via matchSize, with fluid lift/settle inner wrapper) -->
+        <ng-template cdkDragPreview matchSize>
+          <div
+            class="pedal-drag-preview"
+            [class.wide-device]="isWideEffect(item.modelId)"
+            [class.rack-device]="isRackUnit(item.modelId)"
+            [class.bypassed]="!item.enabled"
+            [style.--chain-scale]="chainScale()"
+          >
+            <div class="pedal-drag-preview-inner">
+              <div class="pedal-sprite-frame" aria-hidden="true">
+                <div class="fx-icon {{ getEffectClass(item.model, item.modelId) }}"></div>
+              </div>
+              <div class="pedal-info-bar">
+                <span class="pedal-title">{{ item.model }}</span>
+                <span class="pedal-tag">{{ !item.enabled ? 'Bypassed' : item.typeTitle }}</span>
+              </div>
+            </div>
           </div>
-          <span class="preview-title">{{ item.model }}</span>
-        </div>
+        </ng-template>
 
         <!-- Pedal Sprite Frame (Centered on Audio Wire) -->
         <div class="pedal-sprite-frame" aria-hidden="true">
@@ -220,6 +272,7 @@
         cdkDropList
         id="mobile-pre-drop-list"
         cdkDropListOrientation="vertical"
+        [class.is-empty]="preEffects().length === 0"
         [cdkDropListData]="preEffects()"
         (cdkDropListDropped)="onDropPre($event)"
       >
@@ -318,6 +371,7 @@
         cdkDropList
         id="mobile-post-drop-list"
         cdkDropListOrientation="vertical"
+        [class.is-empty]="postEffects().length === 0"
         [cdkDropListData]="postEffects()"
         [cdkDropListEnterPredicate]="canDropInPost"
         (cdkDropListDropped)="onDropPost($event)"

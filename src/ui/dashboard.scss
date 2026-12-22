@@ -404,11 +404,13 @@ progress.pill-spinner:indeterminate::-moz-progress-bar {
   padding: 10px 24px 14px;
   max-width: 1200px;
   width: 100%;
+  min-height: 224px;
   margin: 0 auto;
   box-sizing: border-box;
   flex-shrink: 0;
 
   @media (max-width: 850px) {
+    min-height: 0;
     padding: 10px 12px 20px;
   }
 }
