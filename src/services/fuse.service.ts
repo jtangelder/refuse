@@ -1,14 +1,16 @@
 import { computed, inject, Injectable, NgZone, signal } from '@angular/core';
-import { FuseAPI } from '../lib';
+import { FuseAPI, type MustangDeviceSpec } from '../lib';
 import { Store } from '../lib/store';
 import { Protocol } from '../lib/protocol/protocol';
 import { DemoProtocol } from '../lib/protocol/demo_protocol';
 import { type IProtocol } from '../lib/protocol/protocol_interface';
 import { NotificationService } from './notification.service';
+import { UsbDebugService } from './usb_debug.service';
 
 @Injectable({ providedIn: 'root' })
 export class FuseService {
   private readonly notifications = inject(NotificationService);
+  private readonly usbDebug = inject(UsbDebugService);
   private readonly zone = inject(NgZone);
   private store = new Store();
   private storeUnsubscribe?: () => void;
@@ -21,6 +23,8 @@ export class FuseService {
   public isDemo = signal(false);
   public connecting = signal(false);
   public deviceName = signal<string | null>(null);
+  public productId = signal<number | undefined>(undefined);
+  public deviceSpec = signal<MustangDeviceSpec | undefined>(undefined);
 
   public connected = computed(() => this.state().connected);
   public refreshing = computed(() => this.state().refreshing);
@@ -32,6 +36,7 @@ export class FuseService {
 
   constructor() {
     this.attachStore(this.store);
+    this.usbDebug.attachProtocol(this.protocol);
   }
 
   private attachStore(nextStore: Store): void {
@@ -54,6 +59,8 @@ export class FuseService {
       if (this.api !== api) return;
       this.zone.run(() => {
         this.deviceName.set(null);
+        this.productId.set(undefined);
+        this.deviceSpec.set(undefined);
       });
       this.notifications.error('Amplifier disconnected');
     };
@@ -91,9 +98,12 @@ export class FuseService {
       const nextStore = new Store();
       const physicalProtocol = new Protocol({ device: selectedDevice });
       const physicalApi = this.createApi(nextStore, physicalProtocol);
+      // Attach before connect() so handshake & initial state dump are captured when debugging.
+      this.usbDebug.attachProtocol(physicalProtocol);
       const connected = await physicalApi.connect();
 
       if (!connected) {
+        this.usbDebug.attachProtocol(this.protocol);
         if (physicalProtocol.lastError) {
           this.notifications.error(`Could not connect to amplifier: ${physicalProtocol.lastError}`);
         }
@@ -102,6 +112,7 @@ export class FuseService {
       }
 
       if (version !== this.sessionVersion) {
+        this.usbDebug.attachProtocol(this.protocol);
         await physicalApi.disconnect();
         return false;
       }
@@ -114,11 +125,14 @@ export class FuseService {
       this.zone.run(() => {
         this.isDemo.set(false);
         this.deviceName.set(physicalProtocol.deviceName?.trim() || null);
+        this.productId.set(physicalProtocol.productId);
+        this.deviceSpec.set(physicalProtocol.deviceSpec);
       });
       this.attachStore(nextStore);
       await previousApi.disconnect();
       return true;
     } catch (err) {
+      this.usbDebug.attachProtocol(this.protocol);
       const msg = err instanceof Error ? err.message : String(err);
       console.error('[FuseService] Connection failed:', err);
       this.notifications.error(`Could not connect to amplifier: ${msg}`);
@@ -140,6 +154,8 @@ export class FuseService {
     this.zone.run(() => {
       this.isDemo.set(false);
       this.deviceName.set(null);
+      this.productId.set(undefined);
+      this.deviceSpec.set(undefined);
     });
   }
 
@@ -151,9 +167,11 @@ export class FuseService {
       const nextStore = new Store();
       const demoProtocol = new DemoProtocol();
       const demoApi = this.createApi(nextStore, demoProtocol);
+      this.usbDebug.attachProtocol(demoProtocol);
       const connected = await demoApi.connect();
 
       if (version !== this.sessionVersion) {
+        this.usbDebug.attachProtocol(this.protocol);
         await demoApi.disconnect();
         return false;
       }
@@ -164,6 +182,8 @@ export class FuseService {
       this.zone.run(() => {
         this.isDemo.set(true);
         this.deviceName.set(null);
+        this.productId.set(undefined);
+        this.deviceSpec.set(undefined);
       });
       this.attachStore(nextStore);
       await previousApi.disconnect();

@@ -15,6 +15,8 @@ export interface IProtocol {
   disconnect(): Promise<void>;
   addEventListener(callback: ProtocolEventListenerFn): void;
   removeEventListener(callback: ProtocolEventListenerFn): void;
+  addSendListener?(callback: ProtocolEventListenerFn): void;
+  removeSendListener?(callback: ProtocolEventListenerFn): void;
   sendPacket(data: Uint8Array): Promise<void>;
   getNextSequenceId(): number;
 }

@@ -52,6 +52,7 @@ export {
 } from './protocol/write_queue';
 export { truncateUtf8String } from './protocol/packet_builder';
 export {
+  FENDER_VID,
   LIMITS,
   OFFSETS,
   AMP_KNOB_INDEX,

@@ -53,6 +53,7 @@ const DEMO_PRESET_NAMES: readonly string[] = [
 export class DemoProtocol implements IProtocol {
   private _isConnected = false;
   private listeners = new Set<ProtocolEventListenerFn>();
+  private sendListeners = new Set<ProtocolEventListenerFn>();
   private liveAmpPacket: Uint8Array | null = null;
   private liveEffectPackets = new Map<DspType, Uint8Array | null>();
   private savedPresets = new Map<number, SavedDemoPreset>();
@@ -89,8 +90,21 @@ export class DemoProtocol implements IProtocol {
     this.listeners.delete(callback);
   }
 
+  addSendListener(callback: ProtocolEventListenerFn): void {
+    this.sendListeners.add(callback);
+  }
+
+  removeSendListener(callback: ProtocolEventListenerFn): void {
+    this.sendListeners.delete(callback);
+  }
+
   async sendPacket(data: Uint8Array): Promise<void> {
     if (!this._isConnected) throw new Error('Not connected');
+
+    if (this.sendListeners.size > 0) {
+      const snapshot = new Uint8Array(data);
+      this.sendListeners.forEach(listener => listener(snapshot));
+    }
 
     const command = ProtocolDecoder.decode(data);
     debug(`[Demo] Received packet: ${command.type}`);

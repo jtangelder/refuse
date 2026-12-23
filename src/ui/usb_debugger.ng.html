@@ -1,0 +1,238 @@
+<!-- Drag-to-resize top handle -->
+<div
+  class="resize-handle"
+  role="separator"
+  aria-orientation="horizontal"
+  aria-label="Resize USB debugger panel"
+  (pointerdown)="startResize($event)"
+></div>
+
+<!-- Header toolbar -->
+<header class="debugger-toolbar">
+  <div class="toolbar-left">
+    <span class="rec-dot" [class.is-recording]="isRecording()" aria-hidden="true"></span>
+    <span class="toolbar-title">USB Protocol Debugger</span>
+    <span class="mode-badge" [class]="modeClass()">{{ modeLabel() }}</span>
+  </div>
+
+  <div class="toolbar-filters" role="group" aria-label="Filter log entries">
+    <button
+      type="button"
+      class="filter-chip"
+      [class.is-active]="filter() === 'all'"
+      (click)="setFilter('all')"
+    >
+      All ({{ counts().total }})
+    </button>
+    <button
+      type="button"
+      class="filter-chip"
+      [class.is-active]="filter() === 'in'"
+      (click)="setFilter('in')"
+    >
+      IN ({{ counts().in }})
+    </button>
+    <button
+      type="button"
+      class="filter-chip"
+      [class.is-active]="filter() === 'out'"
+      (click)="setFilter('out')"
+    >
+      OUT ({{ counts().out }})
+    </button>
+    <button
+      type="button"
+      class="filter-chip"
+      [class.is-active]="filter() === 'unknown'"
+      [class.has-alert]="counts().unknown > 0"
+      (click)="setFilter('unknown')"
+    >
+      Unknown ({{ counts().unknown }})
+    </button>
+    <button
+      type="button"
+      class="filter-chip"
+      [class.is-active]="filter() === 'notes'"
+      (click)="setFilter('notes')"
+    >
+      Notes ({{ counts().notes }})
+    </button>
+  </div>
+
+  <div class="toolbar-actions">
+    <button
+      type="button"
+      class="tool-btn"
+      [class.is-recording]="isRecording()"
+      (click)="debugService.toggleRecording()"
+      [matTooltip]="isRecording() ? 'Pause capture' : 'Resume capture'"
+    >
+      <mat-icon aria-hidden="true">{{ isRecording() ? 'pause' : 'fiber_manual_record' }}</mat-icon>
+      <span>{{ isRecording() ? 'Pause' : 'Record' }}</span>
+    </button>
+
+    <button
+      type="button"
+      class="tool-btn"
+      [class.is-active]="showRawSender()"
+      (click)="toggleRawSender()"
+      matTooltip="Send raw hex packet to amplifier"
+    >
+      <mat-icon aria-hidden="true">terminal</mat-icon>
+      <span>Raw</span>
+    </button>
+
+    <button
+      type="button"
+      class="tool-btn is-primary"
+      (click)="copyLogForLlm()"
+      matTooltip="Copy Markdown report with device context, annotations, byte diffs, and raw hex for an LLM"
+    >
+      <mat-icon aria-hidden="true">content_copy</mat-icon>
+      <span>Copy for LLM</span>
+    </button>
+
+    <button
+      type="button"
+      class="icon-btn"
+      aria-label="Download log as Markdown"
+      matTooltip="Download .md log"
+      (click)="downloadLog()"
+    >
+      <mat-icon aria-hidden="true">download</mat-icon>
+    </button>
+
+    <button
+      type="button"
+      class="icon-btn"
+      aria-label="Clear log"
+      matTooltip="Clear log"
+      (click)="clearLog()"
+    >
+      <mat-icon aria-hidden="true">delete_outline</mat-icon>
+    </button>
+
+    <button
+      type="button"
+      class="icon-btn"
+      aria-label="Close USB debugger"
+      matTooltip="Close debugger"
+      (click)="closePanel()"
+    >
+      <mat-icon aria-hidden="true">close</mat-icon>
+    </button>
+  </div>
+</header>
+
+<!-- Annotation bar -->
+<form class="annotation-bar" (submit)="onAddNote($event)">
+  <mat-icon class="bar-icon" aria-hidden="true">edit_note</mat-icon>
+  <input
+    type="text"
+    class="annotation-input"
+    aria-label="Add annotation to USB log"
+    placeholder="Annotate what you're about to do (e.g. 'I now turn the bass knob on the amp') — press Enter"
+    [value]="noteDraft()"
+    (input)="onNoteInput($event)"
+  />
+  <button type="submit" class="bar-submit-btn" [disabled]="!noteDraft().trim()">Add Note</button>
+</form>
+
+<!-- Collapsible raw packet sender for protocol probing -->
+@if (showRawSender()) {
+  <div class="raw-sender-bar">
+    <form class="raw-sender-form" (submit)="onSendRawPacket($event)">
+      <span class="raw-label">Hex (zero-padded to 64B):</span>
+      <input
+        type="text"
+        class="raw-input"
+        aria-label="Raw hex bytes to send"
+        placeholder="e.g. 0a 01 01 01 01"
+        [value]="rawHexInput()"
+        (input)="onRawHexInput($event)"
+      />
+      <button type="submit" class="bar-submit-btn" [disabled]="!fuseService.connected()">Send</button>
+    </form>
+    <div class="raw-presets">
+      <button type="button" class="preset-chip" (click)="fillRawPreset('0a 01 01 01 01')">Tuner On</button>
+      <button type="button" class="preset-chip" (click)="fillRawPreset('0a 01 00 00 00')">Tuner Off</button>
+      <button type="button" class="preset-chip" (click)="fillRawPreset('ff c1')">Request State</button>
+    </div>
+    @if (rawSendError()) {
+      <div class="raw-error" role="alert">{{ rawSendError() }}</div>
+    }
+  </div>
+}
+
+<!-- Live log stream -->
+<div #logContainer class="log-stream" (scroll)="onLogScroll($event)">
+  @if (entries().length === 0) {
+    <div class="empty-state">
+      @if (isRecording()) {
+        <p>Listening for USB HID traffic. Turn a knob on the amp or in the UI, or add a note above.</p>
+      } @else {
+        <p>Capture is paused. Click <strong>Record</strong> to start logging USB HID packets.</p>
+      }
+    </div>
+  } @else {
+    @for (entry of entries(); track trackEntry($index, entry)) {
+      @if (entry.kind === 'note') {
+        <div class="log-row is-note">
+          <span class="col-id">#{{ entry.id }}</span>
+          <span class="col-time">{{ formatTime(entry.relativeMs) }}</span>
+          <span class="dir-badge is-note">NOTE</span>
+          <span class="note-text">{{ entry.text }}</span>
+        </div>
+      } @else {
+        <div
+          class="log-packet"
+          [class.is-expanded]="isExpanded(entry.id)"
+          [class.is-unknown]="entry.isUnknown"
+        >
+          <button
+            type="button"
+            class="log-row is-packet"
+            [attr.aria-expanded]="isExpanded(entry.id)"
+            (click)="toggleExpanded(entry.id)"
+          >
+            <span class="col-id">#{{ entry.id }}</span>
+            <span class="col-time" [title]="'+' + entry.deltaMs + 'ms since previous'">
+              {{ formatTime(entry.relativeMs) }}
+            </span>
+            <span class="dir-badge" [class.is-in]="entry.direction === 'in'" [class.is-out]="entry.direction === 'out'">
+              {{ entry.direction === 'in' ? 'IN' : 'OUT' }}
+            </span>
+            <span class="col-label" [class.is-unknown]="entry.isUnknown">{{ entry.label }}</span>
+            <span class="col-summary">{{ entry.summary }}</span>
+            @if (entry.diffs.length > 0 && entry.diffVsId !== undefined) {
+              <span class="col-diff">Δ#{{ entry.diffVsId }}: {{ formatDiffs(entry) }}</span>
+            }
+          </button>
+
+          @if (isExpanded(entry.id)) {
+            <div class="packet-details">
+              <div class="packet-details-header">
+                <span class="details-meta">
+                  Δ{{ entry.deltaMs }}ms · {{ formatCompact(entry.raw) }}
+                </span>
+                <button
+                  type="button"
+                  class="copy-pkt-btn"
+                  (click)="copySinglePacket(entry, $event)"
+                >
+                  Copy packet
+                </button>
+              </div>
+              @if (entry.diffs.length > 0 && entry.diffVsId !== undefined) {
+                <div class="details-diff">
+                  <strong>Changed bytes vs #{{ entry.diffVsId }}:</strong> {{ formatDiffs(entry) }}
+                </div>
+              }
+              <pre class="hex-dump">{{ formatDump(entry.raw) }}</pre>
+            </div>
+          }
+        </div>
+      }
+    }
+  }
+</div>

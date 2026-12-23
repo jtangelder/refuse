@@ -16,5 +16,8 @@
   </mat-sidenav>
   <mat-sidenav-content class="dashboard-content">
     <fuse-dashboard [isMobile]="isMobile()" (toggleSidebar)="sidenav.toggle()"></fuse-dashboard>
+    @if (usbDebug.isOpen()) {
+      <fuse-usb-debugger></fuse-usb-debugger>
+    }
   </mat-sidenav-content>
 </mat-sidenav-container>

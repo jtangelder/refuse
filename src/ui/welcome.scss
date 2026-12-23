@@ -27,7 +27,8 @@
     }
   }
 
-  a {
+  a,
+  .disclaimer-link-btn {
     color: var(--mat-sys-primary);
     text-decoration: underline;
     text-underline-offset: 2px;
@@ -35,6 +36,20 @@
     &:hover {
       color: var(--mat-sys-on-surface);
     }
+  }
+
+  .disclaimer-sep {
+    margin: 0 4px;
+    opacity: 0.6;
+  }
+
+  .disclaimer-link-btn {
+    appearance: none;
+    background: transparent;
+    border: none;
+    padding: 0;
+    font: inherit;
+    cursor: pointer;
   }
 }
 

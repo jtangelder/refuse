@@ -32,6 +32,7 @@ export class Protocol implements IProtocol {
   private pendingDevice?: HIDDevice;
   private sequenceId = 0;
   private listeners = new Map<ProtocolEventListenerFn, EventListener>();
+  private sendListeners = new Set<ProtocolEventListenerFn>();
   private disconnectHandler?: (ev: HIDConnectionEvent) => void;
   private cancelHandshakeWait?: () => void;
   private _lastError: string | null = null;
@@ -258,6 +259,20 @@ export class Protocol implements IProtocol {
   }
 
   /**
+   * Add listener for outgoing HID reports sent to the amplifier
+   */
+  addSendListener(callback: ProtocolEventListenerFn): void {
+    this.sendListeners.add(callback);
+  }
+
+  /**
+   * Remove outgoing HID report listener
+   */
+  removeSendListener(callback: ProtocolEventListenerFn): void {
+    this.sendListeners.delete(callback);
+  }
+
+  /**
    * Get the next sequence ID and increment it
    */
   public getNextSequenceId(): number {
@@ -273,6 +288,10 @@ export class Protocol implements IProtocol {
 
     try {
       debug(() => formatHexPacket('HID SEND [raw]', data));
+      if (this.sendListeners.size > 0) {
+        const snapshot = new Uint8Array(data);
+        this.sendListeners.forEach(listener => listener(snapshot));
+      }
       await this.device.sendReport(0, data as unknown as BufferSource);
     } catch (e) {
       console.error('HID Send Error:', e);
